@@ -5,14 +5,9 @@
 
 ### Fixed
 
-- Continue Unity Android symbol uploads after individual failures.
-- Upload IL2CPP line mappings after the corresponding `libil2cpp.so` upload succeeds.
-- Collect and report symbol and line-mapping upload errors.
-- Add deterministic ordering and error aggregation to the Android NDK upload helper.
-- Add a regression test covering a rejected Firebase library followed by successful IL2CPP symbol and line-mapping uploads. [#312](https://github.com/bugsnag/bugsnag-cli/pull/312)
-
-- `upload dart` now supports iOS symbol files written as Mach-O dSYM companion files by newer versions of Flutter, which previously failed with `bad magic number '[207 250 237 254]'`. ELF symbol files from older Flutter versions are still supported. 
-- `upload dart` now returns an error instead of crashing when `dwarfdump` cannot read a UUID from the iOS app binary for the symbol file's architecture. [#300](https://github.com/bugsnag/bugsnag-cli/issues/300)
+- `upload unity-android` and `upload android-ndk` now continue past a failed symbol file and report all failures at the end. IL2CPP line mappings are no longer skipped when an unrelated library fails. [#312](https://github.com/bugsnag/bugsnag-cli/pull/312)
+- `upload dart` now supports the Mach-O iOS symbol files produced by newer Flutter versions, which previously failed with `bad magic number`. [#300](https://github.com/bugsnag/bugsnag-cli/issues/300)
+- `upload dart` now returns an error instead of crashing when it can't read a UUID from the iOS app binary. [#300](https://github.com/bugsnag/bugsnag-cli/issues/300)
 
 ## [3.10.7] - 2026-10-08
 
