@@ -107,7 +107,7 @@ display_help() {
 EOS
 }
 
-VERSION="3.10.8"
+VERSION="3.10.9"
 
 # Parse command-line arguments
 while [[ "$#" -gt 0 ]]; do
