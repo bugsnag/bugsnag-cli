@@ -32,12 +32,14 @@ func ProcessAndroidProguard(options options.CLI, logger log.Logger) error {
 
 	for _, path := range proguardOptions.Path {
 		if utils.IsDir(path) {
-			// Expect mapping files under <path>/app/build/outputs/mapping
-			mappingPath := filepath.Join(path, "app", "build", "outputs", "mapping")
+			// Expect mapping files under <path>/app/build/outputs/mapping (R8/ProGuard)
+			// or <path>/app/build/outputs/dexguard/mapping[/apk|/bundle] (DexGuard)
+			mappingPath := findMappingDirectory(path, proguardOptions.Variant)
 
-			if !utils.FileExists(mappingPath) {
+			if mappingPath == "" {
 				return fmt.Errorf("unable to find the mapping directory in %s", path)
 			}
+			logger.Debug(fmt.Sprintf("Using mapping directory: %s", mappingPath))
 
 			// Determine build variant if not specified
 			if proguardOptions.Variant == "" {
@@ -66,8 +68,7 @@ func ProcessAndroidProguard(options options.CLI, logger log.Logger) error {
 
 			// Try to find manifest and variant if missing
 			if proguardOptions.AppManifest == "" && proguardOptions.Variant == "" {
-				appBuildPath := filepath.Join(path, "..", "..", "..", "..")
-				if filepath.Base(appBuildPath) == "build" {
+				if appBuildPath := findBuildDirectory(path); appBuildPath != "" {
 					proguardOptions.AppManifest = android.FindAndroidManifest(appBuildPath, proguardOptions.Variant, logger)
 				}
 			}
@@ -200,4 +201,66 @@ func ProcessAndroidProguard(options options.CLI, logger log.Logger) error {
 	}
 
 	return nil
+}
+
+// findMappingDirectory returns the directory holding per-variant mapping files within an
+// Android project directory, or "" if none exists. The standard R8/ProGuard location
+// (app/build/outputs/mapping) is preferred, then the DexGuard locations. DexGuard writes
+// either app/build/outputs/dexguard/mapping/<variant> or, in some setups, adds an apk/bundle
+// level (app/build/outputs/dexguard/mapping/apk/<variant>), so the apk/bundle directories are
+// checked before their parent, which would otherwise be mistaken for a variant directory.
+//
+// If variant is set, the first candidate holding <variant>/mapping.txt wins; otherwise (or
+// if none does) the first candidate that exists is returned.
+func findMappingDirectory(projectPath string, variant string) string {
+	outputsPath := filepath.Join(projectPath, "app", "build", "outputs")
+	dexguardPath := filepath.Join(outputsPath, "dexguard", "mapping")
+	candidates := []string{
+		filepath.Join(outputsPath, "mapping"),
+		filepath.Join(dexguardPath, "apk"),
+		filepath.Join(dexguardPath, "bundle"),
+		dexguardPath,
+	}
+
+	if variant != "" {
+		for _, candidate := range candidates {
+			if utils.FileExists(filepath.Join(candidate, variant, "mapping.txt")) {
+				return candidate
+			}
+		}
+	}
+
+	for _, candidate := range candidates {
+		if utils.IsDir(candidate) {
+			return candidate
+		}
+	}
+
+	return ""
+}
+
+// findBuildDirectory walks up from a mapping file to find the enclosing Gradle "build"
+// directory, e.g. build/outputs/mapping/<variant>/mapping.txt or
+// build/outputs/dexguard/mapping/<variant>/mapping.txt. Returns "" if none is found.
+func findBuildDirectory(mappingFile string) string {
+	// mapping.txt sits at most this many levels below build/ (build/outputs/dexguard/mapping/apk/<variant>)
+	const maxDepth = 6
+
+	dir, err := filepath.Abs(filepath.Dir(mappingFile))
+	if err != nil {
+		return ""
+	}
+
+	for i := 0; i < maxDepth; i++ {
+		if filepath.Base(dir) == "build" && utils.IsDir(filepath.Join(dir, "outputs")) {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+
+	return ""
 }
