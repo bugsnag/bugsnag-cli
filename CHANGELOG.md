@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.10.9] - 2026-12-11
+
+### Fixed
+
+- `upload android-proguard` now finds DexGuard mapping files at `app/build/outputs/dexguard/mapping/<variant>/mapping.txt` when given a project directory, and locates `AndroidManifest.xml` for mapping files in DexGuard's output directories. [#317](https://github.com/bugsnag/bugsnag-cli/pull/317)
 
 ## [3.10.8] - 2026-12-04
 
